@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Customer entry</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1c2430; --muted:#5b6675; --line:#d6dbe2; --accent:#0b5fff; --ok:#17794a; --bad:#b3261e; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#12161c; --card:#1b212a; --ink:#e8ecf1; --muted:#9aa5b4; --line:#2e3744; --accent:#6b9bff; --ok:#4cc38a; --bad:#ff7b72; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui, "Segoe UI", sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 32px 16px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  p.sub { color: var(--muted); margin: 0 0 24px; }
+  form, .recent { background: var(--card); border:1px solid var(--line); border-radius: 10px; padding: 20px; }
+  label { display:block; font-weight:600; margin: 14px 0 4px; }
+  input, textarea { width:100%; padding:10px; border:1px solid var(--line); border-radius:6px; background:transparent; color:inherit; font:inherit; }
+  input:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .row { display:grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 520px) { .row { grid-template-columns: 1fr; } }
+  button { margin-top: 20px; padding: 10px 20px; border:0; border-radius:6px; background: var(--accent); color:#fff; font:inherit; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.6; cursor:wait; }
+  #msg { margin-top: 14px; min-height: 1.4em; font-weight:600; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); }
+  .recent { margin-top: 24px; overflow-x:auto; }
+  .recent h2 { font-size:1.1rem; margin:0 0 10px; }
+  table { width:100%; border-collapse: collapse; font-size:.92rem; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Add a customer</h1>
+  <p class="sub">Details are saved to the MySQL database.</p>
+
+  <form id="f">
+    <label for="full_name">Full name</label>
+    <input id="full_name" name="full_name" required maxlength="100">
+
+    <div class="row">
+      <div><label for="email">Email</label><input id="email" name="email" type="email" required maxlength="150"></div>
+      <div><label for="phone">Phone</label><input id="phone" name="phone" maxlength="20"></div>
+    </div>
+
+    <label for="city">City</label>
+    <input id="city" name="city" maxlength="80">
+
+    <label for="notes">Notes</label>
+    <textarea id="notes" name="notes" rows="3" maxlength="500"></textarea>
+
+    <button id="btn" type="submit">Save customer</button>
+    <div id="msg" role="status"></div>
+  </form>
+
+  <section class="recent">
+    <h2>Last 10 saved</h2>
+    <table><thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Phone</th><th>City</th></tr></thead>
+    <tbody id="rows"></tbody></table>
+  </section>
+</main>
+
+<script>
+const f = document.getElementById('f'), msg = document.getElementById('msg'), btn = document.getElementById('btn');
+
+async function loadRecent() {
+  try {
+    const data = await (await fetch('/api/customers')).json();
+    const tb = document.getElementById('rows');
+    tb.innerHTML = '';
+    if (!Array.isArray(data)) return;
+    data.forEach(c => {
+      const tr = document.createElement('tr');
+      [c.customer_id, c.full_name, c.email, c.phone, c.city].forEach(v => {
+        const td = document.createElement('td'); td.textContent = v ?? ''; tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+  } catch (e) {}
+}
+
+f.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  btn.disabled = true; msg.className = ''; msg.textContent = 'Saving...';
+  try {
+    const r = await fetch('/api/customers', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(Object.fromEntries(new FormData(f)))
+    });
+    const d = await r.json();
+    if (r.ok) { msg.className = 'ok'; msg.textContent = `Saved. Customer ID ${d.customer_id}`; f.reset(); loadRecent(); }
+    else { msg.className = 'bad'; msg.textContent = d.error || 'Could not save.'; }
+  } catch (err) { msg.className = 'bad'; msg.textContent = 'Server not reachable.'; }
+  btn.disabled = false;
+});
+loadRecent();
+</script>
+</body>
+</html>
