@@ -1,0 +1,11 @@
+name: linux_test
+ on: workflow_dispatch
+
+jobs:
+ testscript:
+  runs-on: ubuntu:latest
+  steps: 
+    - name: the script test
+      run: echo "The workflow creaed for testing"
+
+      
