@@ -1,0 +1,59 @@
+name: Docker Compose Up/Down
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "Choose what to do"
+        required: true
+        default: "up"
+        type: choice
+        options:
+          - up
+          - down
+      remove_volumes:
+        description: "On down: also delete volumes (wipes MySQL data)"
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  compose:
+    # Use a self-hosted runner so containers keep running after the job ends.
+    # Change to ubuntu-latest only for testing (containers vanish after the job).
+    runs-on: self-hosted
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Create .env file from secrets
+        if: ${{ inputs.action == 'up' }}
+        run: |
+          cat > .env <<EOF
+          MYSQL_ROOT_PASSWORD=${{ secrets.MYSQL_ROOT_PASSWORD }}
+          MYSQL_DATABASE=${{ secrets.MYSQL_DATABASE }}
+          MYSQL_USER=${{ secrets.MYSQL_USER }}
+          MYSQL_PASSWORD=${{ secrets.MYSQL_PASSWORD }}
+          EOF
+
+      - name: Docker compose up
+        if: ${{ inputs.action == 'up' }}
+        run: docker compose up -d --build --wait --wait-timeout 180
+
+      - name: Docker compose down
+        if: ${{ inputs.action == 'down' && !inputs.remove_volumes }}
+        run: docker compose down
+
+      - name: Docker compose down (with volumes)
+        if: ${{ inputs.action == 'down' && inputs.remove_volumes }}
+        run: docker compose down -v
+
+      - name: Show container status
+        if: always()
+        run: docker compose ps
+
+      - name: Dump logs on failure
+        if: failure()
+        run: docker compose logs --no-color
